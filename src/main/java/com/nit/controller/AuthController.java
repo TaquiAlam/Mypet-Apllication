@@ -13,39 +13,53 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.nit.model.AuthRequest;
+import com.nit.model.UserInfo;
 import com.nit.service.JwtService;
-
-import jakarta.servlet.Registration;
+import com.nit.service.UserInfoService;
 
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
 
-    @Autowired
-    private AuthenticationManager authenticationManager;
+        @Autowired
+        private AuthenticationManager authenticationManager;
 
-    @Autowired
-    private JwtService jwtService;
+        @Autowired
+        private JwtService jwtService;
 
-    @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Registration request) {
+        @Autowired
+        private UserInfoService userInfoService;
 
-        Authentication authentication =
-                authenticationManager.authenticate(
-                        new UsernamePasswordAuthenticationToken(
-                                request.getUsername(),
-                                request.getPassword()
-                        )
-                );
-
-        if (!authentication.isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("message", "Invalid credentials"));
+        @PostMapping("/register")
+        public ResponseEntity<?> register(@RequestBody UserInfo userInfo) {
+                try {
+                        String result = userInfoService.addUser(userInfo);
+                        return ResponseEntity.ok(Map.of("message", result));
+                } catch (Exception e) {
+                        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                        .body(Map.of("error", "User registration failed: " + e.getMessage()));
+                }
         }
 
-        String token = jwtService.generateToken(request.getUsername());
+        @PostMapping("/login")
+        public ResponseEntity<?> login(@RequestBody AuthRequest request) {
+                try {
+                        Authentication authentication = authenticationManager.authenticate(
+                                        new UsernamePasswordAuthenticationToken(
+                                                        request.getUsername(),
+                                                        request.getPassword()));
 
-        return ResponseEntity.ok(Map.of("token", token));
-    }
+                        if (authentication.isAuthenticated()) {
+                                String token = jwtService.generateToken(request.getUsername());
+                                return ResponseEntity.ok(Map.of("token", token));
+                        } else {
+                                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                                .body(Map.of("message", "Invalid credentials"));
+                        }
+                } catch (Exception e) {
+                        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                        .body(Map.of("message", "Invalid credentials"));
+                }
+        }
 }
-
